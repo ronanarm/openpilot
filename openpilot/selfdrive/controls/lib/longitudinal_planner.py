@@ -7,6 +7,7 @@ import numpy as np
 
 import openpilot.cereal.messaging as messaging
 from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
+from opendbc.car.honda.values import HondaFlags
 from openpilot.starpilot.longitudinal.lead_takeoff_preferences import MAX_ACCEL as TAKEOFF_ACCEL_MAX
 from openpilot.common.constants import CV
 from openpilot.common.filter_simple import FirstOrderFilter
@@ -53,6 +54,12 @@ A_CRUISE_MAX_BP = [0., 10.0, 25., 40.]
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 A_CRUISE_MIN = -0.5
 CRUISE_ACCEL_RESPONSE_TIME = 2.0
+# Honda Nidec: the PCM holds the set speed itself and can ride slightly above our vEgo, so ignore small overspeed
+NIDEC_OVERSPEED_DEADBAND = 0.5  # m/s (~1 mph)
+
+
+def nidec_overspeed_deadband(CP) -> float:
+  return NIDEC_OVERSPEED_DEADBAND if CP.brand == "honda" and CP.flags & HondaFlags.NIDEC and CP.pcmCruise else 0.
 MODEL_Y_HANDOFF_COAST_TOLERANCE = 0.2
 MODEL_Y_SPEED_STEP_JERK = 0.25
 MODEL_Y_SPEED_STEP_LIFT_ACCEL = 0.15
@@ -82,7 +89,8 @@ def get_cruise_accel(e2e, v_cruise, v_ego, a_cruise_prev, angle_steers, CP, dt, 
                      profile: AppliedProfile | None = None,
                      base_brake_floor: float = A_CRUISE_MIN, selected_acceleration_max: float | None = None, faster_takeoffs: bool = False,
                      *, a_target_prev: float | None = None, ease_slc_braking: bool = False,
-                     speed_step: bool = False, downhill_error: float | None = None):
+                     speed_step: bool = False, downhill_error: float | None = None,
+                     overspeed_deadband: float = 0.):
   ceiling = TAKEOFF_ACCEL_MAX if faster_takeoffs else ACCEL_MAX
   max_accel = ceiling if e2e else get_max_accel(v_ego, faster_takeoffs)
   if selected_acceleration_max is not None and not e2e:
@@ -112,6 +120,9 @@ def get_cruise_accel(e2e, v_cruise, v_ego, a_cruise_prev, angle_steers, CP, dt, 
     speed_error /= CRUISE_ACCEL_RESPONSE_TIME
   elif ease_slc_braking and speed_error < 0.:
     speed_error /= CRUISE_ACCEL_RESPONSE_TIME  # correct an SLC overshoot as gradually as an approach
+  elif overspeed_deadband > 0. and not e2e and downhill_error is None and speed_error < 0.:
+    # shrink the error by the deadband (0 inside it) and ease the correction in like the approach
+    speed_error = min(speed_error + overspeed_deadband, 0.) / CRUISE_ACCEL_RESPONSE_TIME
   target_accel = np.clip(speed_error, cruise_min, max_accel)
   j_cruise = np.interp(v_ego, A_CRUISE_MAX_BP, J_CRUISE_VALS)
   if speed_step and (v_cruise > v_ego or a_cruise_prev <= MODEL_Y_SPEED_STEP_LIFT_ACCEL):
@@ -517,7 +528,8 @@ class LongitudinalPlanner:
                                      base_brake_floor=global_floor, selected_acceleration_max=selected_acceleration, faster_takeoffs=faster_takeoffs,
                                      a_target_prev=self.output_a_target,
                                      ease_slc_braking=v_cruise == ceiling.effective_mps and not relevant_lead, speed_step=speed_step,
-                                     downhill_error=downhill_error)
+                                     downhill_error=downhill_error,
+                                     overspeed_deadband=nidec_overspeed_deadband(self.CP))
     if self.button_cruise is not None:
       button_target = self.button_cruise.sample(
         sm, now_ns=sample_now_ns, drive_id=drive_id, target_speed=v_cruise,

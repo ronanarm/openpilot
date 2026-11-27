@@ -42,10 +42,13 @@ def compute_gas_brake(accel, speed, CP):
     return compute_gb_honda_nidec(accel, speed)
 
 
+NIDEC_BRAKE_HYST_ON = 0.04
+
+
 # TODO not clear this does anything useful
-def actuator_hysteresis(brake, braking, brake_steady):
+def actuator_hysteresis(brake, braking, brake_steady, brake_hyst_on=0.02):
   # hyst params
-  brake_hyst_on = 0.02    # to activate brakes exceed this value
+  # brake_hyst_on: to activate brakes exceed this value
   brake_hyst_off = 0.005  # to deactivate brakes below this value
   brake_hyst_gap = 0.01   # don't change brake command for small oscillations within this value
 
@@ -201,7 +204,9 @@ class CarController(CarControllerBase):
     self.last_torque = limited_torque
 
     # *** apply brake hysteresis ***
-    pre_limit_brake, self.braking, self.brake_steady = actuator_hysteresis(brake, self.braking, self.brake_steady)
+    # Nidec: don't tap the brakes for tiny decel demands near the set speed (~0.19 m/s^2 vs ~0.10 stock)
+    brake_hyst_on = NIDEC_BRAKE_HYST_ON if self.CP.flags & HondaFlags.NIDEC else 0.02
+    pre_limit_brake, self.braking, self.brake_steady = actuator_hysteresis(brake, self.braking, self.brake_steady, brake_hyst_on)
 
     # *** rate limit after the enable check ***
     self.brake_last = rate_limit(pre_limit_brake, self.brake_last, -2., DT_CTRL)
