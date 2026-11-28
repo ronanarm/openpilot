@@ -38,6 +38,8 @@ class VehicleStartupPreferences:
   gm_long_pitch: bool = True
   disable_bolt_long: bool = False
   honda_bosch_a_radar: bool = True
+  nidec_smooth_cruise: bool = True
+  nidec_brake_hyst: bool = True
   tesla_preap_stock: bool = True
   tesla_preap_radar: RadarSettings | None = field(default=None, kw_only=True)
   tesla_preap_pedal: PedalSettings | None = field(default=None, kw_only=True)
@@ -86,6 +88,13 @@ class VehicleStartupPreferences:
       honda_radar = radar_readable and raw_radar in (None, b"1")
     except (OSError, TypeError, ValueError):
       honda_radar = False
+    nidec = {}
+    for key, name in (("NidecSmoothCruise", "nidec_smooth_cruise"), ("NidecBrakeHyst", "nidec_brake_hyst")):
+      try:
+        raw_nidec, nidec_readable = read_saved(params, key, 8)
+        nidec[name] = not nidec_readable or raw_nidec in (None, b"1")
+      except (OSError, TypeError, ValueError):
+        nidec[name] = True
     try:
       raw, readable = read_saved(params, "DisableOpenpilotLongitudinal", 8)
       disable_bolt = not readable or raw not in (None, b"0")
@@ -105,7 +114,7 @@ class VehicleStartupPreferences:
                             readable and safe in (None, b"0"))
     except (OSError, TypeError, ValueError):
       return cls(controller_selection=controller_selection, vw_stock_long=vw_stock_long,
-                 subaru_smoothing=smoothing, disable_bolt_long=disable_bolt, honda_bosch_a_radar=honda_radar, tesla_preap_stock=preap_stock,
+                 subaru_smoothing=smoothing, disable_bolt_long=disable_bolt, honda_bosch_a_radar=honda_radar, **nidec, tesla_preap_stock=preap_stock,
                  tesla_preap_radar=radar, tesla_preap_pedal=pedal,
                  gm_camera_pedal=False, toyota_filter=False)
     try:
@@ -154,7 +163,7 @@ class VehicleStartupPreferences:
                gm_camera_pedal=bool(enabled and not disable_bolt and readable and safe in (None, b"0")),
                toyota_filter=bool(enabled and not disable_bolt and readable and safe in (None, b"0")),
                turn_assist=bool(enabled and assist and readable and safe in (None, b"0")),
-               gm_long_pitch=pitch_enabled, disable_bolt_long=disable_bolt, honda_bosch_a_radar=honda_radar,
+               gm_long_pitch=pitch_enabled, disable_bolt_long=disable_bolt, honda_bosch_a_radar=honda_radar, **nidec,
                tesla_preap_stock=preap_stock, tesla_preap_radar=radar, tesla_preap_pedal=pedal)
 
   def _prepare_honda_radar(self, cp) -> None:
@@ -165,6 +174,16 @@ class VehicleStartupPreferences:
     if (cp.brand == "honda" and cp.carFingerprint in VERIFIED_BOSCH_A_CARS and cp.flags & HondaFlags.BOSCH and
         not cp.flags & (HondaFlags.BOSCH_RADARLESS | HondaFlags.BOSCH_CANFD | HondaFlags.BOSCH_ALT_RADAR)):
       cp.radarUnavailable = not self.honda_bosch_a_radar
+
+  def _prepare_honda_nidec(self, cp) -> None:
+    from opendbc.car.honda.values import HondaFlags
+    if cp.brand != "honda" or not cp.flags & HondaFlags.NIDEC:
+      return
+    cp.flags &= ~(HondaFlags.NIDEC_NO_SMOOTH_CRUISE | HondaFlags.NIDEC_NO_BRAKE_HYST)
+    if not self.nidec_smooth_cruise:
+      cp.flags |= HondaFlags.NIDEC_NO_SMOOTH_CRUISE
+    if not self.nidec_brake_hyst:
+      cp.flags |= HondaFlags.NIDEC_NO_BRAKE_HYST
 
   def _prepare_bolt(self, cp, fingerprints=None) -> None:
     if self.disable_bolt_long and bolt_disable_supported(cp):
@@ -226,6 +245,7 @@ class VehicleStartupPreferences:
     from opendbc.car.tesla.speed_sync import prepare as prepare_speed_sync
     prepare_speed_sync(cp, self.tesla_speed_sync)
     self._prepare_honda_radar(cp)
+    self._prepare_honda_nidec(cp)
     from opendbc.car.chrysler.brake_hold import apply_brake_hold
     apply_brake_hold(cp, self.jeep_brake_hold)
     if not self.toyota_filter:
@@ -275,6 +295,7 @@ class VehicleStartupPreferences:
     from opendbc.car.tesla.speed_sync import prepare as prepare_speed_sync
     prepare_speed_sync(cp, self.tesla_speed_sync)
     self._prepare_honda_radar(cp)
+    self._prepare_honda_nidec(cp)
     from opendbc.car.chrysler.brake_hold import apply_brake_hold
     apply_brake_hold(cp, self.jeep_brake_hold)
     if not self.toyota_filter:

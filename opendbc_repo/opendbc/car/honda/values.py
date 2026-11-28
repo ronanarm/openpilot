@@ -148,6 +148,9 @@ class HondaFlags(IntFlag):
   GAS_INTERCEPTOR = 16384
   EPS_ANGLE_LOOP_FW = 32768  # the Accord EPS reports the angle-loop firmware (is_accord_eps_angle_loop_fw)
   EPS_FW_UNREAD = 65536  # Accord with no EPS fw response: the firmware family is unknown, so do not steer
+  # Startup opt-outs set from the Nidec cruise-smoothing toggles (absent = smoothing on)
+  NIDEC_NO_SMOOTH_CRUISE = 131072
+  NIDEC_NO_BRAKE_HYST = 262144
 
 
 # Accord EPS angle-loop firmware family: 39990-TVA,A16 + exactly one capital letter (A16A, A16B, A16C ...).  Torque

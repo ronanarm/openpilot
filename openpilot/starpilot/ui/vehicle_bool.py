@@ -1,7 +1,7 @@
 """Confirmation text for parked vehicle preferences."""
 
 VEHICLE_BOOL_KEYS = frozenset(("AlphaLongitudinalEnabled", "SubaruAvhStartup", "SubaruStopStartOff", "SubaruSNG", "SubaruRedneckCruise", "RedneckCruise",
-                              "GMPedalLongitudinal", "DisableOpenpilotLongitudinal", "LongPitch", "VoltSNG", "SNGHack", "GMAutoHold", "VoltOnePedalMode",
+                              "GMPedalLongitudinal", "DisableOpenpilotLongitudinal", "LongPitch", "NidecSmoothCruise", "NidecBrakeHyst", "VoltSNG", "SNGHack", "GMAutoHold", "VoltOnePedalMode",
                               "TeslaCoopSteering", "TeslaAOLDisengageOnBrake", "TeslaSpeedSync",
                               "RemoteStartBootsComma", "HKGRemoteStartBootsComma", "IgnoreIgnitionLine", "TeslaWakeOnCAN"))
 
@@ -42,6 +42,10 @@ def confirmation_question(request):
     return f"{verb} Automatic Brake Hold after the next startup? Press the {release} to release a hold."
   if request.key == "VoltOnePedalMode":
     return f"{verb} Volt one-pedal driving after the next startup? Lifting off the accelerator can apply the brakes with cruise disengaged and cruise main on."
+  if request.key == "NidecSmoothCruise":
+    return f"{verb} smooth cruise-speed approach after the next startup? The planner will {'ease' if request.value == 'On' else 'no longer ease'} braking near the set speed."
+  if request.key == "NidecBrakeHyst":
+    return f"{verb} the higher brake threshold after the next startup? Tiny deceleration requests {'no longer apply' if request.value == 'On' else 'apply'} the brakes."
   if request.key == "LongPitch":
     return f"{verb} compensation for road grade? This refreshes during the drive."
   if request.key == "TeslaCoopSteering":

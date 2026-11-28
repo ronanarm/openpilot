@@ -59,7 +59,8 @@ NIDEC_OVERSPEED_DEADBAND = 0.5  # m/s (~1 mph)
 
 
 def nidec_overspeed_deadband(CP) -> float:
-  return NIDEC_OVERSPEED_DEADBAND if CP.brand == "honda" and CP.flags & HondaFlags.NIDEC and CP.pcmCruise else 0.
+  return NIDEC_OVERSPEED_DEADBAND if (CP.brand == "honda" and CP.flags & HondaFlags.NIDEC and CP.pcmCruise and
+                                      not CP.flags & HondaFlags.NIDEC_NO_SMOOTH_CRUISE) else 0.
 MODEL_Y_HANDOFF_COAST_TOLERANCE = 0.2
 MODEL_Y_SPEED_STEP_JERK = 0.25
 MODEL_Y_SPEED_STEP_LIFT_ACCEL = 0.15

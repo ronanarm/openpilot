@@ -205,7 +205,7 @@ class CarController(CarControllerBase):
 
     # *** apply brake hysteresis ***
     # Nidec: don't tap the brakes for tiny decel demands near the set speed (~0.19 m/s^2 vs ~0.10 stock)
-    brake_hyst_on = NIDEC_BRAKE_HYST_ON if self.CP.flags & HondaFlags.NIDEC else 0.02
+    brake_hyst_on = NIDEC_BRAKE_HYST_ON if self.CP.flags & HondaFlags.NIDEC and not self.CP.flags & HondaFlags.NIDEC_NO_BRAKE_HYST else 0.02
     pre_limit_brake, self.braking, self.brake_steady = actuator_hysteresis(brake, self.braking, self.brake_steady, brake_hyst_on)
 
     # *** rate limit after the enable check ***

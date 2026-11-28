@@ -27,7 +27,7 @@ DASHBOARD_HISTORY_KEYS = ('GalaxyDashboardStats', 'StarPilotStats', 'ApiCache_Dr
 VEHICLE_PREFERENCE_KEYS = frozenset({
   'RemoteStartBootsComma', 'HKGRemoteStartBootsComma', 'IgnoreIgnitionLine',
   'TeslaWakeOnCAN', 'DisableOpenpilotLongitudinal', 'LongPitch',
-  'VoltSNG', 'SNGHack', 'GMAutoHold',
+  'VoltSNG', 'SNGHack', 'GMAutoHold', 'NidecSmoothCruise', 'NidecBrakeHyst',
   'VoltOnePedalMode', 'TeslaCoopSteering', 'TeslaAOLScreenTap',
   'TeslaAOLDisengageOnBrake', 'SubaruAvhStartup', 'SubaruStopStartOff',
   'SubaruSNG', 'SubaruRedneckCruise', 'ToyotaAutoHold',

@@ -349,6 +349,26 @@ class FeatureSettingsOwner:
     except (AttributeError, TypeError, ValueError, OverflowError):
       return None
 
+  def _nidec_capability(self) -> tuple | None:
+    from opendbc.car.honda.values import HondaFlags
+    cp = self.vehicle_params()
+    try:
+      if cp is None or cp.notCar or cp.brand != "honda" or not cp.flags & HondaFlags.NIDEC:
+        return None
+      return (str(cp.carFingerprint), str(cp.brand), bool(cp.pcmCruise), str(cp.carVin) if getattr(cp, "carVin", None) else None)
+    except (AttributeError, TypeError, ValueError):
+      return None
+
+  def _apply_nidec(self, request: FeatureSettingsRequest) -> bool:
+    if not request.confirmation or request.value not in ("Off", "On") or request.dependencies:
+      return False
+    def authorized() -> bool:
+      return (bool(request.vehicle_fingerprint) and self.vehicle_fingerprint() == request.vehicle_fingerprint and
+              request.capability is not None and request.capability == self._nidec_capability() and
+              self.authority("parked_preferences") and request.expected in (None, b"0", b"1"))
+    return commit_exact(self.params, key=request.key, max_bytes=128, raw=b"1" if request.value == "On" else b"0",
+                        expected=request.expected, authorized=authorized, temp_prefix=".nidec-").verified
+
   def _apply_long_pitch(self, request: FeatureSettingsRequest) -> bool:
     if not request.confirmation or request.value not in ("Off", "On") or request.dependencies:
       return False
@@ -996,6 +1016,13 @@ class FeatureSettingsOwner:
                              f"Holds the brakes at a stop with cruise main on. Press the {release} to release. " +
                              "Requires StarPilot speed control and applies after the next startup")
         rows.append(replace(row, available=row.available and self._readable("GMAutoHold"), capability=gm_hold_capability))
+      nidec_capability = self._nidec_capability()
+      if nidec_capability is not None:
+        for key, label, reason in (
+            ("NidecSmoothCruise", "Smooth Cruise-Speed Approach", "Ignores the first 1 mph of overspeed and eases braking in near the set speed. Applies after the next startup."),
+            ("NidecBrakeHyst", "Higher Brake Threshold", "Needs a slightly larger deceleration request before the brakes apply. Applies after the next startup.")):
+          row = self._bool_row(key, label, parked and self.authority("parked_preferences"), reason)
+          rows.append(replace(row, available=row.available and self._readable(key), capability=nidec_capability))
       pitch_capability = self._long_pitch_capability()
       if pitch_capability is not None:
         row = self._bool_row("LongPitch", "Grade Compensation", configurable and self.authority("preferences"),
@@ -1501,6 +1528,8 @@ class FeatureSettingsOwner:
       return subaru_software_cruise.apply(self, request)
     if key in ("VoltSNG", "GMAutoHold", "VoltOnePedalMode"):
       return self._apply_gm_stop(request)
+    if key in ("NidecSmoothCruise", "NidecBrakeHyst"):
+      return self._apply_nidec(request)
     if key == "LongPitch":
       return self._apply_long_pitch(request)
     if key == "JeepBrakeHold":
