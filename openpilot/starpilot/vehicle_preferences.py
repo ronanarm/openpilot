@@ -93,7 +93,7 @@ class VehicleStartupPreferences:
       try:
         raw_nidec, nidec_readable = read_saved(params, key, 8)
         nidec[name] = not nidec_readable or raw_nidec in (None, b"1")
-      except (OSError, TypeError, ValueError):
+      except Exception:  # e.g. UnknownKeyName before the params library is rebuilt: never block startup, default to smoothing on
         nidec[name] = True
     try:
       raw, readable = read_saved(params, "DisableOpenpilotLongitudinal", 8)
