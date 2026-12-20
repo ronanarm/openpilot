@@ -42,7 +42,11 @@ MANUAL_SELECTION_PORTS = CLASSIC_BOSCH | NIDEC | RADARLESS | CANFD_STOCK | ALT_R
 _DETECTED = int(HondaFlags.BOSCH_EXT_HUD | HondaFlags.BOSCH_ALT_BRAKE | HondaFlags.HAS_BSM |
                 HondaFlags.EPS_MODIFIED | HondaFlags.HYBRID | HondaFlags.GAS_INTERCEPTOR |
                 HondaFlags.EPS_ANGLE_LOOP_FW | HondaFlags.EPS_FW_UNREAD)
-_ALLOWED_FLAGS = {str(car): int(car.config.flags) | _DETECTED
+# NIDEC_NO_SMOOTH_CRUISE / NIDEC_NO_BRAKE_HYST: parked longitudinal comfort preferences (planner deadband and brake
+# hysteresis) set at startup from the Nidec toggles. They change no lateral or safety behavior, so turning a toggle off
+# must not drop a Nidec car out of stock AOL.
+_NIDEC_PREFERENCES = int(HondaFlags.NIDEC_NO_SMOOTH_CRUISE | HondaFlags.NIDEC_NO_BRAKE_HYST)
+_ALLOWED_FLAGS = {str(car): int(car.config.flags) | _DETECTED | (_NIDEC_PREFERENCES if car in NIDEC else 0)
                   for car in CLASSIC_BOSCH | NIDEC | RADARLESS | CANFD_STOCK | ALT_RADAR_STOCK | {CAR.HONDA_ACCORD_11G}}
 _BOSCH, _BOSCH_RADARLESS, _BOSCH_ALT_BRAKE = int(HondaFlags.BOSCH), int(HondaFlags.BOSCH_RADARLESS), int(HondaFlags.BOSCH_ALT_BRAKE)
 _NIDEC, _NIDEC_ALT_SCM_MESSAGES = int(HondaFlags.NIDEC), int(HondaFlags.NIDEC_ALT_SCM_MESSAGES)

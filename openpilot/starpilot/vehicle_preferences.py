@@ -38,8 +38,9 @@ class VehicleStartupPreferences:
   gm_long_pitch: bool = True
   disable_bolt_long: bool = False
   honda_bosch_a_radar: bool = True
-  nidec_smooth_cruise: bool = True
-  nidec_brake_hyst: bool = True
+  # keyword-only: positional fields are a compatibility contract (test_vehicle_preferences_api)
+  nidec_smooth_cruise: bool = field(default=True, kw_only=True)
+  nidec_brake_hyst: bool = field(default=True, kw_only=True)
   tesla_preap_stock: bool = True
   tesla_preap_radar: RadarSettings | None = field(default=None, kw_only=True)
   tesla_preap_pedal: PedalSettings | None = field(default=None, kw_only=True)
@@ -177,13 +178,18 @@ class VehicleStartupPreferences:
 
   def _prepare_honda_nidec(self, cp) -> None:
     from opendbc.car.honda.values import HondaFlags
-    if cp.brand != "honda" or not cp.flags & HondaFlags.NIDEC:
+    # CarParams is a capnp struct: pycapnp only accepts an exact int for UInt32 fields, and int <op> IntFlag
+    # returns an IntFlag, so every operand here is a plain int. Assigning an IntFlag raises KjException in card's
+    # pre-create hook, which stops CarParams from ever being published (modeld then waits on "loading model").
+    flags = int(cp.flags)
+    if cp.brand != "honda" or not flags & int(HondaFlags.NIDEC):
       return
-    cp.flags &= ~(HondaFlags.NIDEC_NO_SMOOTH_CRUISE | HondaFlags.NIDEC_NO_BRAKE_HYST)
+    flags &= ~int(HondaFlags.NIDEC_NO_SMOOTH_CRUISE | HondaFlags.NIDEC_NO_BRAKE_HYST)
     if not self.nidec_smooth_cruise:
-      cp.flags |= HondaFlags.NIDEC_NO_SMOOTH_CRUISE
+      flags |= int(HondaFlags.NIDEC_NO_SMOOTH_CRUISE)
     if not self.nidec_brake_hyst:
-      cp.flags |= HondaFlags.NIDEC_NO_BRAKE_HYST
+      flags |= int(HondaFlags.NIDEC_NO_BRAKE_HYST)
+    cp.flags = flags
 
   def _prepare_bolt(self, cp, fingerprints=None) -> None:
     if self.disable_bolt_long and bolt_disable_supported(cp):

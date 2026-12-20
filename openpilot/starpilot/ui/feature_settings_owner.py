@@ -359,8 +359,22 @@ class FeatureSettingsOwner:
     except (AttributeError, TypeError, ValueError):
       return None
 
+  def _nidec_registered(self, key: str) -> bool:
+    # A saved key the native params registry does not know is archived at the next manager start, so a toggle
+    # written against a stale libparams_c.so would silently revert. Only offer the change when it will persist.
+    check_key = getattr(self.params, "check_key", None)
+    if check_key is None:
+      return True
+    try:
+      check_key(key)
+      return True
+    except (UnknownKeyName, RuntimeError, TypeError, ValueError):
+      return False
+
   def _apply_nidec(self, request: FeatureSettingsRequest) -> bool:
     if not request.confirmation or request.value not in ("Off", "On") or request.dependencies:
+      return False
+    if not self._nidec_registered(request.key):
       return False
     def authorized() -> bool:
       return (bool(request.vehicle_fingerprint) and self.vehicle_fingerprint() == request.vehicle_fingerprint and
@@ -1021,7 +1035,10 @@ class FeatureSettingsOwner:
         for key, label, reason in (
             ("NidecSmoothCruise", "Smooth Cruise-Speed Approach", "Ignores the first 1 mph of overspeed and eases braking in near the set speed. Applies after the next startup."),
             ("NidecBrakeHyst", "Higher Brake Threshold", "Needs a slightly larger deceleration request before the brakes apply. Applies after the next startup.")):
-          row = self._bool_row(key, label, parked and self.authority("parked_preferences"), reason)
+          registered = self._nidec_registered(key)
+          row = self._bool_row(key, label, parked and self.authority("parked_preferences") and registered, reason)
+          if not registered:
+            row = replace(row, reason="Requires a software build that includes this setting")
           rows.append(replace(row, available=row.available and self._readable(key), capability=nidec_capability))
       pitch_capability = self._long_pitch_capability()
       if pitch_capability is not None:
